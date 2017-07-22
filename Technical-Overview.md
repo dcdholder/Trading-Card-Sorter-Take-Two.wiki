@@ -1,0 +1,68 @@
+# General Technical Overview
+
+The overall card sort consists of two main processes – the ordering (where the type of sort and the collection of cards to be sorted are considered together to determine the order in which the individual cards should be sorted within the deck), and the sorting (where the sort order is converted into an optimal set of physical sorting instructions/actions according to various characteristics of the deck to be sorted).
+
+On the software side, this requires some sort of administration console to allow an end-user to customize and issue sorting jobs. This console must then communicate with a server running on the sorting machine, which must then perform all the heavy computing needed to identify and generate an optimal (fast) sorting order for the physical sorting mechanism, based on photographs taken of the individual cards in the deck inserted into the mechanism. Both the ordering and sort steps require the server to remain in wired communication with a separate controller driving the various analog and digital control and feedback mechanisms on the mechanical side.
+
+On the mechanical side, the first step consists of circulating through cards in a tray to photograph them, and the second step consists of circulating cards to and from multiple trays in assorted order until the cards form one sorted deck in the input tray.
+
+# Ordering
+
+The “ordering” step determines what desired ordering is sent to the physical card sorting step. The final output of this step is simply a list of “sorting scores” in an order corresponding to the order of the cards in the input tray. This is forwarded to the actual sorting process to determine how best to generate that ordering.
+
+The parameters to the ordering step are a list of cards (identified in a physical photography step which involves iterating through the entire input deck) and a “grouping chain” provided by the sort job console. This “grouping” chain tells you how cards should be grouped/ordered at each step in the chain. Groupings can be chained together in any order. For example, you could group cards alphabetically, then by rarity; you could group cards by rarity, then alphabetically; or you could group cards by set publication date, rarity, subtype. Furthermore, you can choose how cards are ordered within those groupings in terms of subgroups – e.g. the ordering common -> rare or rare -> common.
+On server startup, we go through every supported grouping and map the list of all cards to the different subgroups within that group. When a sorting job comes in from an external source (an administration console), we map the subgroups to a subgroup ordering according to the sorting job’s parameters. Then, if we want to find the partial sorting score which comes from a particular grouping for a particular card, we read the card ID to subgroup map to get the subgroup, then punch that subgroup into the subgroup to partial sorting score map to get the input card’s sorting score.
+
+This process is repeated for every desired sort grouping, in the grouping order described in the sort job command. After this process, each card is left with a list of partial sort scores. We then run a process to map the partial sort scores at each index to a number in a sequence from 1 to n, where n is the number of unique partial sort scores found in that index for all cards. The idea is to reduce the range of partial sort scores to the minimum possible, while retaining the orders of the partial sort scores at that index relative to each other. We do this for each index.
+
+Once the partial sort scores have been reduced, we can then reduce the arrays of partial sort scores into single scores in the same way that we would reduce an array of digit characters representing a multi-digit number into that number, with the only difference being that each digit position uses a different base according to how many possible sort scores there are at that level. Once these final scores have been listed in order, we have our final ordering that we can send off to the sorting process.
+
+# Sorting
+
+## Physical Overview
+
+The general geometry of the sorter is this: a trio of card trays, in which cards may only be input on one end and removed from the other (in computer science terms, a queue), are connected together in such a way that only four card transfer operations are possible – a card can be removed from the bottom of the ‘main’ tray and put into the top of one of the two ‘sorting’ trays, or we can take a card from the bottom of one of the two ‘sorting’ trays and place it on the top of the ‘main’ tray. This device geometry was originally chosen since a physical queue-based merge sort can be done using two trays for sorting, and one tray for card stack input/output and merging elements from the two sorting trays.
+
+To best balance the card travel distance/time and freedom when developing sorting algorithms, the tray sizes are such that when the main tray’s size is a power of two, the ‘sorting’ trays are half as large as the ‘main’ tray. This size was chosen since a queue-based merge sort will neatly split the cards into subdecks no more than half the size of the initial tray size (again, assuming the tray size is a power of two). This has the added benefit of potentially reducing the size of the device, depending on the final physical configuration chosen.
+
+Note that each circulation of all cards through the device requires 2n sorting operations – for each card, we need one operation to pull a card out of the input tray, and one operation to put one back in.
+
+In the mechanical implementation currently under consideration, the trays will be physically lifted and lowered during any transition between instructions which remove cards from the main tray and instructions which add them to the main tray. This should be a small fraction of the total sort time for a large input deck – for instance, an input deck of 1024 cards might experience 20 tray lift/drops, but 20,000 other sorting operations.
+
+### Limitations
+
+The sorting component, as it stands, has two major limitations – first, the machine can’t divide up the sorted deck into individual subdecks, and requires human assistance on that end. 
+
+More importantly, the machine can only sort a limited number of cards at a time. A larger sort using the machine would require much more operator involvement than a smaller sort, and there are no plans at the moment for built-in support.
+
+## Algorithmic Overview
+
+At this time, physical sorting is done using one of three possible algorithms, depending on the desired sort ordering. The algorithm used depends on the complexity of the sort gleaned from the photography/ordering step, which will depend on the diversity of cards in the deck and the desired sorting operation. A higher-complexity sort will generally require more circulations of the input deck through the system during the sorting process – as many as ceil(log2(n)) and as few as 1, where n is the number of cards in the deck. For example, a deck of 1024 cards will need as many as 10 circulations through the machine for a high-complexity sort, and as few as 1 for a simple binary sort.
+
+### Sort A (high sorting complexity)
+
+The first algorithm is a simple merge sort adapted for queues. This sort allows for any desired final ordering to be done in about 2nlog2(2^ceil(log2n)) operations, where n is the initial number of cards in the input tray. This method is ideal for sorts where there is a high diversity of cards in the input tray from the perspective of the desired ordering – for instance, if we were to sort a deck full of unique cards alphabetically.
+
+The general process is this – the cards in the ‘main’ tray are initially divided up into sublists of one card each. Sublists are interleaved between the two ‘sort’ trays until the ‘main’ tray is empty. Then the sublists of size 1 are merged into sublists of size 2 by drawing them from the base of the ‘sort’ trays. This process is repeated log2n times, until the last two sublists (one in each tray) have been merged into one final list.
+
+### Sort B (lower sorting complexity)
+
+The second algorithm is better-suited for situations where the card diversity is low from the perspective of the desired ordering. In this case, there are far fewer unique cards from the perspective of the ordering than there are cards in the deck, and a sorting method whose complexity scales with the number of unique card groups (rather than the total number of cards) is desirable. To do this, we use a quicksort implementation. Normally, the speed of a quicksort is heavily dependent on the pivots we decide on from each sublist as we sort. However, because the sort ordering is initially reduced to an unsorted sequence of numbers from 1 to m, we can easily choose pivots which bisect lists into sublists which contain roughly half as many sort ordering identifiers as the original list. This would allow us to perform the sort in about 2nlog2(2^ceil(log2m)) operations – a huge savings over the merge sort method when there is a small number of card groupings.
+
+One catch with this method is that it’s not guaranteed that it’s unlikely all sub-groups formed during the sort will contain half the max capacity of the ‘main’ tray or less. This means that, without alteration, the algorithm will tend to overfill the sorting trays, which are half the height of the main tray. We can get around this by treating the initial input deck as two half-sized decks, sorting them separately, then performing a final merge step on the two sorted sub-decks. This adds an extra full circulation of cards through the device, bringing the run time up to 2n(log2(2^ceil(log2m))+1). This means that as-is, the second sort algorithm will take longer to run when m is close to n, and hence should only be used when m is at most half of n. This last part is not a concern if the input deck is small enough to fit in either sorting tray.
+
+### Sort C (very low/binary sorting complexity)
+
+This algorithm is only used when the input stack contains only two groupings, and the order of the two groupings in the final stack (group A on top of group B, or group B on top of group A) is not important, or we want the larger group to be on top, or the input deck size is small. For instance, we could use this method in a “wheat from the chaff” (rare cards and non-rare cards, damaged and non-damaged cards). To get around the limitation of the small sorting trays, we can choose the grouping which contains the least cards to go in one of the sorting trays. Since the smallest grouping will have half of the total number of cards or less, it will never overflow a sorting tray. The larger grouping’s bin can be emptied as soon as it fills, then emptied once all of the smaller group have been found, followed by the smaller group. This allows us to circulate through the cards only once (2n operations), which is an improvement of one circulation over the quicksort-based algorithm – halving the required time. 
+
+One drawback is that we need to do an extra circulation if we want the smaller group to be on top, assuming that the deck is larger than the ‘sort’ tray. The sort would then take about the same time as the quicksort-based sort. One benefit is that, depending on the final mechanics concering photography, this algorithm could be configured to sort in an online fashion (the sort could take place in concert with the photography step) since we know in advance that there are only two possible sort ordering values for a card to have (with a bin mapped to either one of these orderings). This would let us deduct 2n sort operations from the sort job.
+
+## Implementation
+
+The sorting process is implemented as part of the sorter server. The sorting process is emulated step-by-step until a sort instruction list is generated (which should only take a fraction of a second). The elements of the sort instruction list are relayed one at a time to the mechanism controller. The sorter server waits for the controller to reply back with an “OK” message before sending the next instruction in the list, until the list of sorting instructions has been exhausted. On the controller side, each instruction is converted into a control signal/multiple control signals to the appropriate motor/motors (that is, the controller takes care of all the implementation details).
+
+The sort can be interrupted if the server receives a ‘cancel’ or ‘pause’ HTTP request. In the event that such a command is received, the server takes stock of the cards in each tray, and either ceases to transmit instructions to the controller (‘pause’) or stops transmitting instructions to the controller before generating a new sequence of instructions to empty all cards into the output bin, then resuming transmission. 
+
+Ideally there would also be provisions for stopping the controller from the server side mid-instruction (in the case of a stuck card or something of that nature). This would require the controller operations to be non-blocking.
+
+The server can also respond to requests for updates from the administration console. It is through these requests that the operator is notified that a sort is paused, cancelled (and how far into the cancellation process it is), in progress (and how far into the sort it is), completed, or that something has gone wrong and the system has shut itself down for servicing.
