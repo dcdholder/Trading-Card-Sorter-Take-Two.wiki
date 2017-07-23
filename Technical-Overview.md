@@ -29,6 +29,8 @@ Note that each circulation of all cards through the device requires 2n sorting o
 
 In the mechanical implementation currently under consideration, the decks inside the trays will be physically lifted and lowered to keep the tops of the decks at or above the top of the trays, to improve accessibility for the retrieval/insertion mechanisms.
 
+With the current design, the height of the largest card stack we want to be able to sort at one time lower-bounds the height of the device. This is about 1'0" for the current target of about 1000 cards.
+
 ### Limitations
 
 The sorting component, as it stands, has two major limitations – first, the machine can’t divide up the sorted deck into individual subdecks, and requires human assistance on that end. 
