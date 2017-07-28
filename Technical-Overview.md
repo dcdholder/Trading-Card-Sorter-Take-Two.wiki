@@ -1,16 +1,24 @@
 # General Technical Overview
 
-The overall card sort consists of three main processes – card recognition (identifying the card you are presented with from a list of known cards), ordering generation (where the type of sort and the collection of cards to be sorted are considered together to determine the order in which the individual cards should be sorted within the deck), and the sorting (where the sort order is converted into an optimal set of physical sorting instructions/actions according to various characteristics of the deck to be sorted).
+The overall card sort on the device end consists of five processes – request handling, the physical imaging/sorting operation, card recognition (identifying the card you are presented with from a list of known cards), ordering generation (where the type of sort and the collection of cards to be sorted are considered together to determine the order in which the individual cards should be sorted within the deck), and the sorting (where the sort order is converted into an optimal set of physical sorting instructions/actions according to various characteristics of the deck to be sorted).
 
 On the software side, this requires some sort of administration console to allow an end-user to customize and issue sorting jobs. This console must then communicate with a server running on the sorting machine, which must then perform all the heavy computing needed to identify and generate an optimal (fast) sorting order for the physical sorting mechanism, based on photographs taken of the individual cards in the deck inserted into the mechanism. Both the ordering and sort steps require the server to remain in wired communication with a separate controller driving the various analog and digital control and feedback mechanisms on the mechanical side.
 
 On the mechanical side, the first step consists of circulating through cards in a tray to photograph them, and the second step consists of circulating cards to and from multiple trays in assorted order until the cards form one sorted deck in the input tray.
 
+# Request Handling API
+
+The system must be able to handle requests for new jobs, cancellation of the current sort job (including the return of all cards to the main tray), job pausing and resuming (for debugging purposes, if nothing else), and requests for progress updates. "Handling" in this sense consists of listening for incoming requests, and deciding whether to forward them on to the physical operation module according to the progress of any current jobs (or return stored output from said module).
+
+# Operation
+
+This is the next layer under the API for request handling. It keeps track of various aspects of device state, and dispatches threads for photography, the compute side of card recognition, physical card sorting/return and the ordering/sorting process, according to real-time input from the API layer.
+
 # Recognition
 
 Once we have a picture of the card, we need to do four more steps to identify the card. First, the image is cleaned up, optimized for OCR, and the desired text fields are cropped out. Next, we perform the OCR. We then try to identify the card based on the OCR output of each tested text field.
 
-At this time, recognition is the most computationally complex component of the overall sorting process.
+At this time, recognition is the most computationally complex component of the overall sorting process. It will make heavy use of batch multiprocessing.
 
 # Ordering
 
