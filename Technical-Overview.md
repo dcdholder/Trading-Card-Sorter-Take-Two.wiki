@@ -68,7 +68,3 @@ The sort can be interrupted if the server receives a ‘cancel’ or ‘pause’
 Ideally there would also be provisions for stopping the controller from the server side mid-instruction (in the case of a stuck card or something of that nature). This would require the controller operations to be non-blocking.
 
 The server can also respond to requests for updates from the administration console. It is through these requests that the operator is notified that a sort is paused, canceled (and how far into the cancellation process it is), in progress (and how far into the sort it is), completed, or that something has gone wrong and the system has shut itself down for servicing.
-
-# Software Demo
-
-The plan for the software demo is to be able to produce a video of card image icons in a trio of directories being shuffled around in the same pattern as in the physical sorting device, in response to requests made to the API. The final product would be a video demonstrating the results of all possible API requests starting from an inactive device, then demonstrating how requests are handled in various other server states.
