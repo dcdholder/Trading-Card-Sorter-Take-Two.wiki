@@ -20,9 +20,11 @@ This element takes care of imaging and the physical handling of cards. The opera
 
 # Recognition
 
-Once we have a picture of the card, we need to do four more steps to identify the card. First, the image is cleaned up, optimized for OCR, and the desired text fields are cropped out. Next, we perform the OCR. We then try to identify the card based on the OCR output of each tested text field.
+Once we have a picture of the card, we need to do a few more steps to identify the card. First, the image is cleaned up, optimized for OCR, and the desired text fields are cropped out. Next, we perform the OCR. We then try to identify the card based on the OCR output of each tested text field.
 
-At this time, recognition is the most computationally complex component of the overall sorting process. It will make heavy use of batch multiprocessing.
+Ideally, we would be able to determine the orientation of the cards and identify upside-down cards as effectively as right-side-up cards. We should also be able to tag cards facing the wrong way. We might be able to use perceptual hashes for this last part (and maybe for recognizing set symbols).
+
+At this time, recognition is the most computationally complex component of the overall sorting process. It will make heavy use of batch processing.
 
 # Ordering
 
