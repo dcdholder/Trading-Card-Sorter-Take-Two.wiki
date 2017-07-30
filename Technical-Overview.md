@@ -1,6 +1,6 @@
 # General Technical Overview
 
-The overall card sort on the device end consists of five processes – request handling, the physical imaging/sorting operation, card recognition (identifying the card you are presented with from a list of known cards), ordering generation (where the type of sort and the collection of cards to be sorted are considered together to determine the order in which the individual cards should be sorted within the deck), and the sorting (where the sort order is converted into an optimal set of physical sorting instructions/actions according to various characteristics of the deck to be sorted).
+The overall card sort on the device end consists of six components – request handling, the physical imaging/sorting operation, card recognition (identifying the card you are presented with from a list of known cards), ordering generation (where the type of sort and the collection of cards to be sorted are considered together to determine the order in which the individual cards should be sorted within the deck), and the sorting (where the sort order is converted into an optimal set of physical sorting instructions/actions according to various characteristics of the deck to be sorted). Finally, an integration layer glues the API layer to the other components.
 
 On the software side, this requires some sort of administration console to allow an end-user to customize and issue sorting jobs. This console must then communicate with a server running on the sorting machine, which must then perform all the heavy computing needed to identify and generate an optimal (fast) sorting order for the physical sorting mechanism, based on photographs taken of the individual cards in the deck inserted into the mechanism. Both the ordering and sort steps require the server to remain in wired communication with a separate controller driving the various analog and digital control and feedback mechanisms on the mechanical side.
 
@@ -10,9 +10,13 @@ On the mechanical side, the first step consists of circulating through cards in 
 
 The system must be able to handle requests for new jobs, cancellation of the current sort job (including the return of all cards to the main tray), job pausing and resuming (for debugging purposes, if nothing else), and requests for progress updates. "Handling" in this sense consists of listening for incoming requests, and deciding whether to forward them on to the physical operation module according to the progress of any current jobs (or return stored output from said module).
 
-# Operation
+# Integration
 
 This is the next layer under the API for request handling. It keeps track of various aspects of device state, and dispatches threads for photography, the compute side of card recognition, physical card sorting/return and the ordering/sorting process, according to real-time input from the API layer.
+
+# Device Operation
+
+This element takes care of imaging and the physical handling of cards. The operation at a lower level is still a bit murky, and will heavily depend on the final mechanical design. In the meantime, testing at the integration layer will have to use a mocked implementation. The final design will heavily depend on how much of the work has to be outsourced to a separate controller, if any (factoring in available I/O, timing tolerances for the stepper motors etc.)
 
 # Recognition
 
