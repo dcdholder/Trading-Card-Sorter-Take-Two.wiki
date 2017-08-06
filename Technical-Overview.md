@@ -20,11 +20,25 @@ This element takes care of imaging and the physical handling of cards. The opera
 
 # Recognition
 
+## Imaging
+
 Once we have a picture of the card, we need to do a few more steps to identify the card. First, the image is cleaned up, optimized for OCR, and the desired text fields are cropped out. Next, we perform the OCR. We then try to identify the card based on the OCR output of each tested text field.
 
 Ideally, we would be able to determine the orientation of the cards and identify upside-down cards as effectively as right-side-up cards. We should also be able to tag cards facing the wrong way. We might be able to use perceptual hashes for this last part (and maybe for recognizing set symbols).
 
 At this time, recognition is the most computationally complex component of the overall sorting process. It will make heavy use of batch processing.
+
+## Text Interpretation
+
+The system currently uses a custom spell-checker designed to generate reasonable results even with badly-mangled input, since in my experience Tesseract can be unpredictable. It's designed to operate on short multi-word strings, such as card names.
+
+It does this with substring matching. The idea is that strings with many matching substrings, and with a high sum of characters over those substrings, are more likely to be the correct match to a query string than strings that do not. Preferably, the order of these substrings would also matter, but this seems to massively increase the search space (becoming a partitioning/composition problem). The general approach is to take every string in our dictionary and collect all substrings, then match substrings from the mangled input to gauge the "similarity" of the mangled input to each dictionary word (by counting the letters in matching substrings belong to each dictionary string).
+
+The complexity of the entire process is about O(n^3*m), where m is the number of possible strings and n is the maximum string length. The technique heavily depends on strings being short, and a separate technique should be used for blocks of text.
+
+An extra wrinkle in this process is used to prevent the positions of the defects in the mangled string relative to the beginning and end of the string from strongly affecting the generated score. This is done by bringing the ends of the strings together and only then generating the substrings (using a circularly-linked list construct). This is necessary because without it, defects on either end only reduce the number of matching substrings by a tiny fraction as those closer to the middle.
+
+Given the simplicity of the spell-checker, it's very surprising that the results are as consistent as they are. 
 
 # Ordering
 
